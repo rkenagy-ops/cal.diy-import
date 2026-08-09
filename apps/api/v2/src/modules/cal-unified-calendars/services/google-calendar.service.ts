@@ -30,13 +30,8 @@ export class GoogleCalendarService {
     private readonly credentialsRepository: CredentialsRepository
   ) {}
 
-  async getEventDetails(eventUid: string): Promise<GoogleCalendarEventResponse> {
-    const bookingReference =
-      await this.bookingReferencesRepository.getBookingReferencesIncludeSensitiveCredentials(eventUid);
-
-    if (!bookingReference) {
-      throw new NotFoundException("Booking reference not found");
-    }
+  async getEventDetails(eventUid: string, userId: number): Promise<GoogleCalendarEventResponse> {
+    const bookingReference = await this.getValidatedBookingReference(eventUid, userId);
 
     const ownerUserEmail = bookingReference?.booking?.user?.email;
 
@@ -65,14 +60,10 @@ export class GoogleCalendarService {
 
   async updateEventDetails(
     eventUid: string,
-    updateData: UpdateUnifiedCalendarEventInput
+    updateData: UpdateUnifiedCalendarEventInput,
+    userId: number
   ): Promise<GoogleCalendarEventResponse> {
-    const bookingReference =
-      await this.bookingReferencesRepository.getBookingReferencesIncludeSensitiveCredentials(eventUid);
-
-    if (!bookingReference) {
-      throw new NotFoundException("Booking reference not found");
-    }
+    const bookingReference = await this.getValidatedBookingReference(eventUid, userId);
 
     const ownerUserEmail = bookingReference?.booking?.user?.email;
 
@@ -98,6 +89,22 @@ export class GoogleCalendarService {
     } catch (error) {
       throw new NotFoundException("Failed to update meeting details");
     }
+  }
+
+  /**
+   * Looks up the booking reference for an event UID and verifies it belongs to userId.
+   * Returns the same "not found" response for a missing reference and one owned by
+   * someone else, so this endpoint can't be used to enumerate other users' event UIDs.
+   */
+  private async getValidatedBookingReference(eventUid: string, userId: number) {
+    const bookingReference =
+      await this.bookingReferencesRepository.getBookingReferencesIncludeSensitiveCredentials(eventUid);
+
+    if (!bookingReference || bookingReference.booking?.user?.id !== userId) {
+      throw new NotFoundException("Booking reference not found");
+    }
+
+    return bookingReference;
   }
 
   /**
