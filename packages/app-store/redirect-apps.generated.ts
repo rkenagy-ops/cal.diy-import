@@ -12,6 +12,7 @@ export const REDIRECT_APPS = [
   "clara",
   "clic",
   "cron",
+  "currency-crypto-converter",
   "deel",
   "elevenlabs",
   "famulor",
